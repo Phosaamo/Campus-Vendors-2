@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin — Campus Vendors</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    .admin-tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+    .admin-tab { border: 2px solid #f0f0f0; background: #fff; padding: 10px 20px; border-radius: 50px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; color: #888; }
+    .admin-tab.active { background: #ff5c5c; color: #fff; border-color: #ff5c5c; }
+    .admin-stat { background: #fff; border: 2px solid #f0f0f0; border-radius: 16px; padding: 16px; text-align: center; }
+    .admin-stat-num { font-size: 28px; font-weight: 900; color: #ff5c5c; }
+    .admin-stat-label { font-size: 12px; color: #aaa; font-weight: 700; margin-top: 2px; }
+    .listing-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+    .listing-thumb-placeholder { width: 44px; height: 44px; background: #f5f5f5; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+    .seller-row { background: #fff; border: 2px solid #f0f0f0; border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 12px; }
+    .seller-avatar { width: 40px; height: 40px; background: #fff3f3; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .badge-admin { background: #fff3f3; color: #ff5c5c; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 50px; }
+    .search-admin { width: 100%; border: 2px solid #f0f0f0; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-family: inherit; font-weight: 600; color: #111; outline: none; margin-bottom: 16px; }
+    .search-admin:focus { border-color: #ff5c5c; }
+    .empty-msg { text-align: center; padding: 40px 20px; color: #aaa; font-weight: 700; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html" class="nav-logo">campus<span>vendors</span> 🎒</a>
+    <div class="nav-links">
+      <a href="index.html">Browse</a>
+      <a href="seller.html">My Listings</a>
+      <a href="#" id="signout-btn">Sign out</a>
+    </div>
+  </nav>
+
+  <main class="main" style="max-width:800px">
+
+    <div id="access-denied" style="display:none">
+      <div class="deposit-note">🚫 Access denied. This page is for admins only.</div>
+    </div>
+
+    <div id="admin-content" style="display:none">
+
+      <div class="section-header" style="margin-bottom:20px">
+        <div class="section-title">Admin Panel 🛡️</div>
+        <span style="font-size:12px;background:#fff3f3;color:#ff5c5c;font-weight:700;padding:4px 12px;border-radius:50px">Admin Access</span>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats" id="admin-stats" style="margin-bottom:24px">
+        <div class="admin-stat"><div class="admin-stat-num" id="a-listings">0</div><div class="admin-stat-label">Total Listings</div></div>
+        <div class="admin-stat"><div class="admin-stat-num" id="a-sellers">0</div><div class="admin-stat-label">Total Sellers</div></div>
+        <div class="admin-stat"><div class="admin-stat-num" id="a-orders">0</div><div class="admin-stat-label">Total Orders</div></div>
+      </div>
+
+      <!-- TABS -->
+      <div class="admin-tabs">
+        <button class="admin-tab active" onclick="showTab('listings', this)">All Listings 📦</button>
+        <button class="admin-tab" onclick="showTab('sellers', this)">All Sellers 👥</button>
+        <button class="admin-tab" onclick="showTab('orders', this)">All Orders 🛒</button>
+      </div>
+
+      <!-- LISTINGS TAB -->
+      <div id="tab-listings">
+        <input class="search-admin" type="text" placeholder="Search listings..." oninput="searchListings(this.value)"/>
+        <div id="all-listings-container"><p class="loading-msg">Loading listings...</p></div>
+      </div>
+
+      <!-- SELLERS TAB -->
+      <div id="tab-sellers" style="display:none">
+        <div id="all-sellers-container"><p class="loading-msg">Loading sellers...</p></div>
+      </div>
+
+      <!-- ORDERS TAB -->
+      <div id="tab-orders" style="display:none">
+        <div id="all-orders-container"><p class="loading-msg">Loading orders...</p></div>
+      </div>
+
+    </div>
+  </main>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+    const supabase = createClient(
+      'https://dcxdbgeipprriozqknet.supabase.co',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRjeGRiZ2VpcHBycmlvenFrbmV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5MTczODgsImV4cCI6MjA5NjQ5MzM4OH0.55pIyshJVmNl1DtwjA9ZLQMq78x8uiMuugLcYEVfJWo'
+    );
+
+    const CAT_EMOJI = { Textbooks:'📚',Clothing:'👗',Electronics:'📱',Food:'🍱',Beauty:'💄',Wigs:'💇',Perfumes:'🌸',Tutoring:'🎓' };
+    let allListings = [];
+
+    async function init() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { window.location.href = 'login.html'; return; }
+
+      const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', user.id).single();
+      if (!profile?.is_admin) {
+        document.getElementById('access-denied').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('admin-content').style.display = 'block';
+      document.getElementById('signout-btn').onclick = async () => { await supabase.auth.signOut(); window.location.href = 'login.html'; };
+
+      loadStats();
+      loadListings();
+    }
+
+    async function loadStats() {
+      const [{ count: lCount }, { count: sCount }, { count: oCount }] = await Promise.all([
+        supabase.from('listings').select('*', { count: 'exact', head: true }),
+        supabase.from('profiles').select('*', { count: 'exact', head: true }),
+        supabase.from('orders').select('*', { count: 'exact', head: true })
+      ]);
+      document.getElementById('a-listings').textContent = lCount || 0;
+      document.getElementById('a-sellers').textContent = sCount || 0;
+      document.getElementById('a-orders').textContent = oCount || 0;
+    }
+
+    async function loadListings() {
+      const { data } = await supabase.from('listings').select('*, profiles(full_name)').order('created_at', { ascending: false });
+      allListings = data || [];
+      renderListings(allListings);
+    }
+
+    function renderListings(list) {
+      const c = document.getElementById('all-listings-container');
+      if (!list.length) { c.innerHTML = '<div class="empty-msg">No listings found 📭</div>'; return; }
+      c.innerHTML = list.map(l => {
+        const fp = l.discount_percent > 0 ? Math.round(l.price * (1 - l.discount_percent / 100)) : l.price;
+        const status = l.is_available
+          ? '<span style="color:#2e7d32;font-weight:700">✅ Active</span>'
+          : '<span style="color:#aaa;font-weight:700">⏸ Hidden</span>';
+        const thumb = l.image_url
+          ? '<img class="listing-thumb" src="' + l.image_url + '"/>'
+          : '<div class="listing-thumb-placeholder">' + (CAT_EMOJI[l.category] || '📦') + '</div>';
+        return '<div class="listing-row">' + thumb +
+          '<div class="listing-info" style="flex:1">' +
+          '<div class="listing-title">' + l.title + '</div>' +
+          '<div class="listing-meta">' + l.category + ' · R' + fp + ' · by ' + (l.profiles?.full_name || 'Unknown') + ' · ' + status + '</div>' +
+          '</div>' +
+          '<div class="listing-actions">' +
+          '<button class="btn-sm btn-toggle" onclick="window._atoggle(\'' + l.id + '\',' + l.is_available + ')">' + (l.is_available ? 'Hide' : 'Show') + '</button>' +
+          '<button class="btn-sm btn-delete" onclick="window._adelete(\'' + l.id + '\')">Delete</button>' +
+          '</div></div>';
+      }).join('');
+    }
+
+    async function loadSellers() {
+      const { data } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
+      const c = document.getElementById('all-sellers-container');
+      if (!data?.length) { c.innerHTML = '<div class="empty-msg">No sellers yet 👤</div>'; return; }
+      c.innerHTML = data.map(s => {
+        const adminBadge = s.is_admin ? '<span class="badge-admin">Admin</span>' : '';
+        return '<div class="seller-row">' +
+          '<div class="seller-avatar">👤</div>' +
+          '<div class="listing-info" style="flex:1">' +
+          '<div class="listing-title">' + (s.full_name || 'No name') + ' ' + adminBadge + '</div>' +
+          '<div class="listing-meta">📱 ' + (s.whatsapp || 'No WhatsApp') + ' · Joined ' + new Date(s.created_at).toLocaleDateString('en-ZA') + '</div>' +
+          '</div></div>';
+      }).join('');
+    }
+
+    async function loadOrders() {
+      const { data } = await supabase.from('orders').select('*, listings(title, price)').order('created_at', { ascending: false });
+      const c = document.getElementById('all-orders-container');
+      if (!data?.length) { c.innerHTML = '<div class="empty-msg">No orders yet 🛒</div>'; return; }
+      c.innerHTML = data.map(o => {
+        const statusColor = o.status === 'pending' ? '#e65c00' : '#2e7d32';
+        return '<div class="listing-row">' +
+          '<div style="font-size:24px;flex-shrink:0">🛒</div>' +
+          '<div class="listing-info" style="flex:1">' +
+          '<div class="listing-title">' + (o.listings?.title || 'Unknown listing') + '</div>' +
+          '<div class="listing-meta">👤 ' + o.buyer_name + ' · 📱 ' + o.buyer_whatsapp + ' · 💳 R' + o.deposit_paid + ' deposit · <span style="color:' + statusColor + ';font-weight:700">' + o.status.toUpperCase() + '</span></div>' +
+          '<div class="listing-meta" style="margin-top:2px">🕐 ' + new Date(o.created_at).toLocaleDateString('en-ZA') + '</div>' +
+          '</div>' +
+          '<div class="listing-actions">' +
+          '<button class="btn-sm btn-toggle" onclick="window._markdone(\'' + o.id + '\')">Mark Done</button>' +
+          '</div></div>';
+      }).join('');
+    }
+
+    window._atoggle = async (id, cur) => {
+      await supabase.from('listings').update({ is_available: !cur }).eq('id', id);
+      loadListings(); loadStats();
+    };
+
+    window._adelete = async (id) => {
+      if (!confirm('Delete this listing? This cannot be undone.')) return;
+      await supabase.from('listings').delete().eq('id', id);
+      loadListings(); loadStats();
+    };
+
+    window._markdone = async (id) => {
+      await supabase.from('orders').update({ status: 'completed' }).eq('id', id);
+      loadOrders();
+    };
+
+    window.showTab = (tab, el) => {
+      ['listings','sellers','orders'].forEach(t => {
+        document.getElementById('tab-' + t).style.display = t === tab ? 'block' : 'none';
+      });
+      document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      if (tab === 'sellers') loadSellers();
+      if (tab === 'orders') loadOrders();
+    };
+
+    window.searchListings = (q) => {
+      const filtered = allListings.filter(l =>
+        l.title.toLowerCase().includes(q.toLowerCase()) ||
+        (l.profiles?.full_name || '').toLowerCase().includes(q.toLowerCase()) ||
+        l.category.toLowerCase().includes(q.toLowerCase())
+      );
+      renderListings(filtered);
+    };
+
+    init();
+  </script>
+</body>
+</html>
